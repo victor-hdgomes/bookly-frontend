@@ -4,10 +4,9 @@ A two-sided booking SaaS: businesses publish their services and staff, clients b
 a slot. Scheduling, staff management, service catalogue, financials and subscription
 billing in one panel.
 
-**[Live demo](https://bookly-frontend-pi.vercel.app)**
-
 > This repository is the frontend. The NestJS API that backs it is a private
-> repository — the demo runs against the deployed API.
+> repository, so running this locally needs `NEXT_PUBLIC_API_URL` pointed at an
+> instance of that API. The hosted demo is currently offline.
 
 ## Stack
 
