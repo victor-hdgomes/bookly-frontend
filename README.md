@@ -1,36 +1,80 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Bookly — appointment booking platform
 
-## Getting Started
+A two-sided booking SaaS: businesses publish their services and staff, clients book
+a slot. Scheduling, staff management, service catalogue, financials and subscription
+billing in one panel.
 
-First, run the development server:
+**[Live demo](https://bookly-frontend-pi.vercel.app)**
+
+> This repository is the frontend. The NestJS API that backs it is a private
+> repository — the demo runs against the deployed API.
+
+## Stack
+
+| Layer | Tech |
+| --- | --- |
+| Framework | Next.js (App Router, route groups) |
+| Language | TypeScript |
+| Server state | TanStack React Query |
+| UI | Radix UI primitives + Tailwind CSS, class-variance-authority |
+| Forms | React Hook Form + Zod resolvers |
+| HTTP | Axios with a shared error interceptor |
+| i18n | i18next |
+| Auth | Google OAuth, session via an httpOnly cookie |
+
+## Running it
 
 ```bash
+npm install
+cp .env.example .env
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_API_URL` | Base URL of the Bookly API |
+| `NEXT_PUBLIC_GOOGLE_AUTH_URL` | OAuth entry point on the API |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## How it is organised
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Routing splits on **who is looking**, using App Router route groups:
 
-## Learn More
+```
+src/app/
+  (public)/            landing, subscription success/cancel
+  (logged-panel)/
+    client/            browse companies, book, appointments, profile
+    company/           appointments, employees, services, transactions, settings
+```
 
-To learn more about Next.js, take a look at the following resources:
+`SelectedCompanyContext` carries the active business across the company panel, so a
+user who owns more than one business switches context without a reload.
+`AuthContext` wraps session state; `src/app/api/me/route.ts` is a route handler that
+reads the httpOnly cookie server-side, keeping the token out of client JavaScript.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### The booking flow
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The client-facing booking screen (`client/companies/[id]`) is a four-step wizard —
+**service → professional → date & time → confirm**. Rather than one large component,
+each concern is its own hook:
 
-## Deploy on Vercel
+| Hook | Responsibility |
+| --- | --- |
+| `useBookingState` | the wizard's selections |
+| `useBookingNavigation` | step transitions and guards |
+| `useCalendarDates` / `useCalendarScroll` | the horizontal date strip |
+| `useAvailableSlots` | slots from the API for the chosen professional and day |
+| `useFilteredTimeSlots` | drops slots already in the past |
+| `useBookingConfirmation` / `useCreateBooking` | summary and submission |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The "any professional" path resolves to a concrete employee at confirmation time
+(`_utils/employeeUtils.ts`), so the client never has to care who is free.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Company panel
+
+Appointments, employee activation/deactivation, services grouped into service
+groups, a transactions view with financial stats (`useFinancialStats`), and a
+subscription gate that locks the dashboard when billing lapses.
+
+Every route ships a `loading.tsx`, so navigation streams a skeleton instead of
+blocking on the API.
